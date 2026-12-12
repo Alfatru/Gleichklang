@@ -2,17 +2,18 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Gleichklang Live</title>
+<title>Gleichklang</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
-:root{--bg:#eef1f4;--panel:#fff;--ink:#14202b;--mute:#5b6b7a;--line:#d3dae1;--acc:#2b59ff;--accink:#fff;--ok:#12805c;--warn:#b4440b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#eef1f4;--panel:#fff;--ink:#14202b;--mute:#5b6b7a;--line:#d3dae1;--acc:#2b59ff;--accink:#fff;--ok:#12805c;--warn:#b4440b;color-scheme:light;box-sizing:border-box}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1620;--panel:#18222e;--ink:#e8eef4;--mute:#93a3b3;--line:#2b3a4a;--acc:#6f8dff;--accink:#0b1020;--ok:#4fd1a1;--warn:#ff9b64;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
-main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+main{max-width:520px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 90px}
 h1{font:800 2rem/1.1 "Bricolage Grotesque",system-ui,sans-serif;margin:8px 0 4px;letter-spacing:-.02em}
 h2{font:600 1.15rem "Bricolage Grotesque",system-ui,sans-serif;margin:0 0 8px}
 p{margin:0 0 10px}.mute{color:var(--mute);font-size:.92rem}.ok{color:var(--ok);font-weight:500}.warn{color:var(--warn);font-weight:500}
@@ -27,59 +28,97 @@ input[type=file]{width:100%}input[type=range]{width:100%;accent-color:var(--acc)
 .g{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 #count{font:800 5rem/1 "Bricolage Grotesque",system-ui,sans-serif;text-align:center;min-height:1em;font-variant-numeric:tabular-nums}
 .hide{display:none}
+.song{display:block;width:100%;text-align:left;margin-top:6px}.song.on{background:var(--acc);color:var(--accink)}
+/* Notenansicht */
+#viewer{position:fixed;inset:0;z-index:20;background:#1a1a1a;display:flex;flex-direction:column;padding-top:calc(40px + env(safe-area-inset-top,0px));padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));touch-action:none;user-select:none;-webkit-user-select:none}
+#vbar{position:absolute;top:0;left:0;right:0;height:calc(40px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);display:flex;align-items:center;justify-content:space-between;gap:6px;background:#000;color:#fff;font-size:.95rem}
+#vbar button{background:transparent;color:#fff;border:0;min-height:40px;min-width:44px;padding:0 10px;font-size:1.25rem}
+#vbar .mid{font:800 1.3rem "Bricolage Grotesque",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#pgwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#pg{background:#fff}
+#vmsg{position:absolute;top:calc(44px + env(safe-area-inset-top,0px));left:10px;right:10px;background:#12805c;color:#fff;border-radius:8px;padding:10px 12px;font-size:.95rem;z-index:2}
+/* Ausklappbares Menü unten */
+#drawer{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+#dh{display:block;width:100%;border:0;border-radius:0;background:var(--panel);color:var(--ink);min-height:48px;text-align:center}
+#dp{max-height:62vh;overflow:auto;padding:4px 16px 14px;max-width:520px;margin:0 auto}
+.tr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0}
+.tr .tn{flex:1 1 100px;font-weight:500;word-break:break-word}
+.tr button{min-width:96px}.tr input[type=range]{flex:1 1 120px;width:auto}
+.tr button.muted{background:transparent;color:var(--warn);border-color:var(--warn)}
 </style>
 </head>
 <body>
 <main>
-<h1>Gleichklang Live</h1>
-<p class="mute">Alle singen zum selben Takt: Der Gastgeber schickt die Musik an bis zu 5 Handys und legt einen gemeinsamen Start fest.</p>
+<h1>Gleichklang</h1>
+<p class="mute">Alle singen zum selben Takt: Der Gastgeber schickt Musik und Noten an die Handys und legt einen gemeinsamen Start fest.</p>
 
 <section id="s-role"><h2>Wer bist du?</h2>
 <div class="row"><button id="b-host">Gastgeber</button><button id="b-guest" class="ghost">Gast</button></div></section>
 
 <section id="s-host" class="hide">
-<h2>1. Musik wählen</h2>
-<input type="file" id="file" accept="audio/*">
-<p id="h-file" class="mute" style="margin-top:8px"></p>
-<h2 style="margin-top:14px">2. Raum öffnen</h2>
-<div class="row"><button id="b-open" disabled>Raum öffnen</button></div>
+<h2>1. Raumwort festlegen</h2>
+<p class="mute">Dieses Wort geben die Gäste ein (oder sie scannen den QR-Code). Du kannst es vorher mit ihnen absprechen. Nur Buchstaben und Ziffern, mindestens 3 Zeichen.</p>
+<div class="row"><input id="rname" placeholder="Raumwort" autocapitalize="off" autocomplete="off" size="14"><button id="b-open">Raum öffnen</button></div>
+<p id="r-err" class="warn"></p>
 <div id="room" class="hide">
-<p class="mute" style="margin-top:10px">Gäste scannen den Code oder öffnen diese Seite und geben den Raumcode ein: <b id="rcode"></b></p>
+<p class="mute" style="margin-top:10px">Gäste scannen den Code oder öffnen diese Seite und geben das Raumwort ein: <b id="rcode"></b></p>
 <div id="qr"></div>
 <div class="row"><button class="ghost hide" id="b-share">Link teilen</button></div>
 </div>
 <p id="h-st" class="mute"></p>
 <div id="guests"></div>
+<div class="g">
+<h2>2. Lied wählen</h2>
+<p class="mute">Wähle den Ordner eines Liedes (mit den MP3s und dem PDF). Wenn dein Handy keine Ordner auswählen lässt, tippe auf „Dateien wählen“, öffne den Ordner und markiere alle Dateien darin. Nach dem Lied wählst du einfach das nächste.</p>
+<div class="row"><button id="b-folder">Ordner wählen</button><button class="ghost" id="b-files">Dateien wählen</button></div>
+<input type="file" id="fold" webkitdirectory multiple class="hide">
+<input type="file" id="file" accept="audio/*,application/pdf,.pdf" multiple class="hide">
+<p id="h-file" class="mute" style="margin-top:8px"></p>
+</div>
 <div id="plan" class="hide g">
 <h2>3. Gleichklang festlegen</h2>
-<p class="mute">Der Start ist in dieser Zeit. Gäste müssen die Datei und den Start vorher erhalten haben, danach dürfen sie das WLAN verlassen.</p>
-<div class="row"><select id="mins"><option value="1">in 1 Minute</option><option value="2" selected>in 2 Minuten</option><option value="3">in 3 Minuten</option><option value="5">in 5 Minuten</option><option value="10">in 10 Minuten</option></select>
-<button id="b-start">Gleichklang festlegen</button><button class="ghost" id="b-stop">Stopp</button></div>
+<p class="mute">Gäste müssen die Dateien und den Start vorher erhalten haben, danach dürfen sie das WLAN verlassen. Nach dem Lied kannst du oben einfach das nächste Lied wählen.</p>
+<label class="mute" for="dly" style="display:block">Start in: <b id="dlyv">2 min</b></label><input type="range" id="dly" min="0" max="13" step="1" value="8">
+<div class="row"><button id="b-start">Gleichklang festlegen</button><button class="ghost" id="b-stop">Stopp</button></div>
 <p id="start-st" class="mute" style="margin-top:8px"></p>
 </div>
 </section>
 
 <section id="s-guest" class="hide">
 <h2>Beim Gastgeber teilnehmen</h2>
-<p class="mute">Raumcode (steht beim QR-Code des Gastgebers):</p>
-<div class="row"><input id="code" placeholder="Raumcode" autocapitalize="off" autocomplete="off" size="10"><button id="b-join">Teilnehmen anfragen</button></div>
+<p class="mute">Raumwort (vom Gastgeber genannt oder beim QR-Code):</p>
+<div class="row"><input id="code" placeholder="Raumwort" autocapitalize="off" autocomplete="off" size="10"><button id="b-join">Beitreten</button></div>
 <p id="g-st" class="mute" style="margin-top:10px"></p>
 </section>
 
 <section id="s-play" class="hide">
 <div id="count" aria-live="polite"></div>
-<label class="mute" for="adj" style="display:block">Feinabstimmung dieses Handys: <b id="adjv">0</b> ms später (vor dem Start einstellen)</label>
-<input type="range" id="adj" min="-300" max="600" step="5" value="0">
-<p class="mute">Mit Bluetooth-Lautsprecher oder -Kopfhörer meist 100–250 ms einstellen. Die Seite offen lassen und den Bildschirm anlassen.</p>
+<div class="row"><button id="b-notes" class="hide">Noten anzeigen</button></div>
 </section>
 </main>
+
+<div id="viewer" class="hide">
+<div id="vbar"><span><button id="vprev" aria-label="Vorherige Seite">‹</button><span id="pgn"></span><button id="vnext" aria-label="Nächste Seite">›</button></span><span class="mid" id="vcnt" aria-live="polite"></span><button id="vclose" aria-label="Noten schließen">✕</button></div>
+<div id="vmsg" class="hide"></div>
+<div id="pgwrap"><canvas id="pg"></canvas></div>
+</div>
+
+<div id="drawer" class="hide">
+<button id="dh" aria-expanded="false" aria-controls="dp">Stimmen ▲</button>
+<div id="dp" class="hide">
+<div id="tracks"></div>
+<label class="mute" for="adj" style="display:block;margin-top:12px">Feinabstimmung dieses Handys: <b id="adjv">0</b> ms später (vor dem Start einstellen)</label>
+<input type="range" id="adj" min="-300" max="600" step="5" value="0">
+<p class="mute">Mit Bluetooth-Lautsprecher oder -Kopfhörer meist 100–250 ms einstellen. Die Seite offen lassen und den Bildschirm anlassen.</p>
+</div>
+</div>
 
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var CH=48000,MAX=5;
-var ctx,raw,buf,fname="",peer,adj=0,src,timer,target=null,armed=false,lock=null;
-var guests=[],startAt=null,best=null,hostConn=null,parts=[],meta=null,pend=null,gotStart=false,isReady=false;
+var CH=48000;
+var ctx,files=[],pdfRaw=null,pdfName="",pdfDoc=null,pg=1,task=null,gen=0,tracks=[],peer,adj=0,timer,target=null,armed=false,lock=null,toastT;
+var sid=0,guests=[],startAt=null,best=null,hostConn=null,rx={},nExp=0,nA=0,loaded=0,pend=null,gotStart=false,isReady=false;
 var nowE=function(){return performance.timeOrigin+performance.now()};
 var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
 function show(id,v){$(id).classList.toggle("hide",!v)}
@@ -89,6 +128,12 @@ function decode(ab){return new Promise(function(res,rej){var p=ctx.decodeAudioDa
 function wake(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){})}catch(e){}}
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&target)wake()});
 if(!window.Peer)document.querySelector("main").insertAdjacentHTML("afterbegin",'<p class="warn">Die Verbindungsbibliothek konnte nicht geladen werden. Bitte mit Internet öffnen.</p>');
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+function clean(s){return s.toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").replace(/[^a-z0-9]/g,"")}
+function sug(n){var w=n.replace(/\.[^.]+$/,"").split(/[\s_\-.,()\[\]]+/).filter(function(x){return /[a-zA-Z\u00e4\u00f6\u00fc\u00c4\u00d6\u00dc\u00df]/.test(x)});return w.length?clean(w[0]):""}
+function sugAll(names){if(names.length<2)return sug(names[0]);var b=names.map(function(n){return n.replace(/\.[^.]+$/,"")}),p=b[0];
+ b.forEach(function(n){while(n.toLowerCase().indexOf(p.toLowerCase())!==0)p=p.slice(0,-1)});var c=clean(p);return c.length>=3?c:sug(names[0])}
+function toast(t){var m=$("vmsg");m.textContent=t;show("vmsg",1);clearTimeout(toastT);toastT=setTimeout(function(){show("vmsg",0)},9000)}
 
 /* Rollen */
 var hash=location.hash.slice(1);
@@ -96,96 +141,180 @@ $("b-host").onclick=function(){show("s-role",0);show("s-host",1);show("s-play",1
 $("b-guest").onclick=function(){show("s-role",0);show("s-guest",1);show("s-play",1)};
 if(hash){$("b-guest").onclick();$("code").value=hash}
 
+/* ---------- Noten ---------- */
+async function openPdf(ab){
+ if(!window.pdfjsLib)throw new Error("pdfjs");
+ pdfDoc=await pdfjsLib.getDocument({data:new Uint8Array(ab)}).promise;pg=1;show("b-notes",1);warm()}
+async function warm(){try{for(var i=1;i<=pdfDoc.numPages;i++){var p=await pdfDoc.getPage(i),v=p.getViewport({scale:.3}),c=document.createElement("canvas");c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext("2d"),viewport:v}).promise}}catch(e){}}
+function closePdf(){pdfDoc=null;pdfRaw=null;showViewer(false);show("b-notes",0)}
+function showViewer(v){show("viewer",v);document.body.style.overflow=v?"hidden":"";if(v)drawPage()}
+async function drawPage(){
+ if(!pdfDoc||$("viewer").classList.contains("hide"))return;
+ var my=++gen;
+ if(task){try{task.cancel()}catch(e){}try{await task.promise}catch(e){}task=null}
+ if(my!==gen)return;
+ var p=await pdfDoc.getPage(pg);if(my!==gen)return;
+ var v1=p.getViewport({scale:1}),w=$("pgwrap"),sc=Math.min(w.clientWidth/v1.width,w.clientHeight/v1.height),dpr=Math.min(window.devicePixelRatio||1,2.5),v=p.getViewport({scale:sc*dpr}),c=$("pg");
+ c.width=Math.floor(v.width);c.height=Math.floor(v.height);c.style.width=Math.floor(v.width/dpr)+"px";c.style.height=Math.floor(v.height/dpr)+"px";
+ $("pgn").textContent=" "+pg+" / "+pdfDoc.numPages+" ";
+ task=p.render({canvasContext:c.getContext("2d"),viewport:v});try{await task.promise}catch(e){}}
+function go(d){if(!pdfDoc)return;var n=Math.min(Math.max(pg+d,1),pdfDoc.numPages);if(n!==pg){pg=n;drawPage()}}
+$("b-notes").onclick=function(){showViewer(true)};
+$("vclose").onclick=function(){showViewer(false)};
+$("vprev").onclick=function(){go(-1)};$("vnext").onclick=function(){go(1)};
+var tx=0,ty=0,vw=$("viewer");
+vw.addEventListener("touchstart",function(e){var t=e.changedTouches[0];tx=t.clientX;ty=t.clientY},{passive:true});
+vw.addEventListener("touchend",function(e){var t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;if(Math.abs(dx)>50&&Math.abs(dx)>1.5*Math.abs(dy))go(dx<0?1:-1)},{passive:true});
+document.addEventListener("keydown",function(e){if($("viewer").classList.contains("hide"))return;if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1)});
+var rt;window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(drawPage,200)});
+
+/* ---------- Stimmen ---------- */
+$("dh").onclick=function(){var o=$("dp").classList.contains("hide");show("dp",o);this.setAttribute("aria-expanded",o);this.textContent=this.dataset.l+(o?" \u25BC":" \u25B2")};
+function applyGain(t){t.gain.gain.setTargetAtTime(t.mute?0:t.vol,ctx.currentTime,0.01)}
+function resetTracks(){tracks.forEach(function(t){try{if(t.src)t.src.stop()}catch(e){}try{t.gain.disconnect()}catch(e){}});tracks=[]}
+function addTrack(name,buf,idx){var g=ctx.createGain();g.connect(ctx.destination);tracks[idx]={name:name,buf:buf,gain:g,mute:false,vol:1,src:null}}
+function maxDur(){return tracks.reduce(function(a,t){return t?Math.max(a,t.buf.duration):a},0)}
+function renderTracks(){var box=$("tracks");box.innerHTML="";show("drawer",tracks.length>0);
+ var l=tracks.length>1?"Stimmen":"Lautstärke",h=$("dh"),open=!$("dp").classList.contains("hide");h.dataset.l=l;h.textContent=l+(open?" \u25BC":" \u25B2");
+ tracks.forEach(function(t){var d=document.createElement("div");d.className="tr";
+  var n=document.createElement("span");n.className="tn";n.textContent=t.name;
+  var m=document.createElement("button");m.className="ghost";m.setAttribute("aria-pressed","false");m.textContent="Hörbar";
+  m.onclick=function(){t.mute=!t.mute;applyGain(t);m.textContent=t.mute?"Stumm":"Hörbar";m.className=t.mute?"muted":"ghost";m.setAttribute("aria-pressed",t.mute)};
+  var v=document.createElement("input");v.type="range";v.min=0;v.max=100;v.value=100;v.setAttribute("aria-label","Lautstärke "+t.name);
+  v.oninput=function(){t.vol=this.value/100;applyGain(t)};
+  d.appendChild(n);d.appendChild(m);d.appendChild(v);box.appendChild(d)})}
+
 /* ---------- Wiedergabe ---------- */
 $("adj").oninput=function(){adj=+this.value;$("adjv").textContent=adj};
+function setCount(t){$("count").textContent=t;$("vcnt").textContent=t}
 function arm(ep){disarm();target=ep;armed=false;wake();timer=setInterval(step,100);step()}
-function disarm(){clearInterval(timer);target=null;$("count").textContent=""}
+function disarm(){clearInterval(timer);target=null;setCount("")}
 function step(){var r=target+adj-nowE();
- if(r>0){var s=Math.ceil(r/1000);$("count").textContent=s>=60?Math.floor(s/60)+":"+("0"+s%60).slice(-2):s}else $("count").textContent="\u25B6";
+ if(r>0){var s=Math.ceil(r/1000);setCount(s>=60?Math.floor(s/60)+":"+("0"+s%60).slice(-2):s)}else setCount("\u25B6");
  if(!armed&&r<2000){armed=true;play(target+adj)}
- if(r<-(buf?buf.duration*1000+2000:2000))disarm()}
-function play(ep){try{if(src)src.stop()}catch(e){}
- src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);
+ if(r<-(maxDur()*1000+2000))disarm()}
+function play(ep){
  var ts=ctx.getOutputTimestamp?ctx.getOutputTimestamp():null,t,cur=ctx.currentTime;
  if(ts&&ts.performanceTime>0)t=ts.contextTime+(ep-(performance.timeOrigin+ts.performanceTime))/1000;
  else t=cur+(ep-nowE())/1000-(ctx.outputLatency||0);
- if(t<cur)src.start(cur,Math.min(cur-t,buf.duration-.01));else src.start(t)}
-function stopAll(){try{if(src)src.stop()}catch(e){}src=null;disarm()}
+ tracks.forEach(function(k){try{if(k.src)k.src.stop()}catch(e){}
+  var s=ctx.createBufferSource();s.buffer=k.buf;s.connect(k.gain);k.src=s;
+  if(t<cur){var o=cur-t;if(o<k.buf.duration-.01)s.start(cur,o)}else s.start(t)})}
+function stopAll(){tracks.forEach(function(k){try{if(k.src)k.src.stop()}catch(e){}k.src=null});disarm()}
 
 /* ---------- Gastgeber ---------- */
-$("file").onchange=async function(e){var f=e.target.files[0];if(!f)return;
- note("h-file","Datei wird geladen \u2026");
- try{await ensureCtx();raw=await f.arrayBuffer();buf=await decode(raw.slice(0));fname=f.name;
-  note("h-file","Bereit: "+f.name+" ("+Math.round(buf.duration)+" s, "+(f.size/1048576).toFixed(1)+" MB)","ok");$("b-open").disabled=false}
- catch(err){note("h-file","Die Datei konnte nicht gelesen werden.","warn")}};
-$("b-open").onclick=function(){this.disabled=true;openRoom()};
-function openRoom(){
- var code=Math.random().toString(36).slice(2,7);
+$("rname").oninput=function(){this.dataset.ed="1"};
+var isP=function(n,t){return t==="application/pdf"||/\.pdf$/i.test(n)};
+var isA=function(n){return /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i.test(n)};
+async function loadSet(title,au,pd,hint){
+ note("h-file","Dateien werden geladen …");
+ try{await ensureCtx();stopAll();resetTracks();files=[];closePdf();var size=0;
+  for(var i=0;i<au.length;i++){note("h-file","Verarbeite "+(i+1)+" von "+au.length+" …");
+   var b=await decode(au[i].raw.slice(0));size+=au[i].raw.byteLength;files.push(au[i]);addTrack(au[i].name.replace(/\.[^.]+$/,""),b,i)}
+  var pmsg="";
+  if(pd){try{pdfRaw=pd.raw;pdfName=pd.name;size+=pd.raw.byteLength;await openPdf(pd.raw.slice(0));pmsg=" und Noten ("+pdfDoc.numPages+" Seite"+(pdfDoc.numPages>1?"n":"")+")"}
+   catch(err){pdfRaw=null;pdfDoc=null;pmsg=" (das PDF konnte nicht gelesen werden)"}}
+  renderTracks();
+  note("h-file","Bereit: "+title+", "+au.length+" Audiodatei"+(au.length>1?"en":"")+pmsg+", "+(size/1048576).toFixed(1)+" MB, "+Math.round(maxDur())+" s",pmsg.indexOf("nicht")>0?"warn":"ok");
+  if(hint&&!$("rname").dataset.ed&&!$("rname").disabled)$("rname").value=hint;
+  pushAll()}
+ catch(err){note("h-file","Eine Datei konnte nicht gelesen werden.","warn")}}
+async function pickFiles(fl){
+ if(!fl.length)return;
+ var au=[],pd=null,folder="";
+ fl.sort(function(x,y){return x.name.localeCompare(y.name,"de")});
+ for(var i=0;i<fl.length;i++){var f=fl[i];
+  if(!folder&&f.webkitRelativePath)folder=f.webkitRelativePath.split("/")[0];
+  if(isP(f.name,f.type)){if(!pd)pd={name:f.name,raw:await f.arrayBuffer()}}
+  else if(isA(f.name)||/^audio\//.test(f.type))au.push({name:f.name,raw:await f.arrayBuffer()})}
+ if(!au.length){note("h-file","In dieser Auswahl gibt es keine Audiodateien. Bitte den Ordner mit den MP3s wählen.","warn");return}
+ await loadSet(folder||"Auswahl",au,pd,folder?sug(folder):sugAll(au.map(function(f){return f.name})))}
+$("b-folder").onclick=function(){$("fold").click()};
+$("b-files").onclick=function(){$("file").click()};
+$("fold").onchange=function(e){var el=e.target,fl=[].slice.call(el.files);pickFiles(fl).then(function(){el.value=""})};
+$("file").onchange=function(e){var el=e.target,fl=[].slice.call(el.files);pickFiles(fl).then(function(){el.value=""})};
+function pushAll(){startAt=null;guests.forEach(function(g){g.ready=false;g.sent=false;if(g.conn&&g.ok)sendFiles(g).catch(function(){})});upStart()}
+$("b-open").onclick=function(){
+ var code=clean($("rname").value);$("rname").value=code;
+ if(code.length<3){note("r-err","Bitte mindestens 3 Buchstaben oder Ziffern.","warn");return}
+ note("r-err","");this.disabled=true;openRoom(code)};
+function openRoom(code){
  if(peer)peer.destroy();
  peer=new Peer("glk-"+code);
  peer.on("open",function(){
-  $("rcode").textContent=code;show("room",1);show("plan",1);
+  $("rcode").textContent=code;$("rname").disabled=true;show("room",1);show("plan",1);
   var url=location.href.split("#")[0]+"#"+code;
   $("qr").innerHTML="";if(window.QRCode)new QRCode($("qr"),{text:url,width:208,height:208});
-  if(navigator.share){show("b-share",1);$("b-share").onclick=function(){navigator.share({url:url,title:"Gleichklang Live"}).catch(function(){})}}
-  note("h-st","Raum offen. Warte auf Anfragen \u2026")});
+  if(navigator.share){show("b-share",1);$("b-share").onclick=function(){navigator.share({url:url,title:"Gleichklang"}).catch(function(){})}}
+  note("h-st","Raum offen. Warte auf Gäste \u2026")});
  peer.on("connection",onGuest);
- peer.on("error",function(e){if(e.type==="unavailable-id")openRoom();else note("h-st","Fehler: "+e.type,"warn")})}
+ peer.on("error",function(e){$("b-open").disabled=false;if(e.type==="unavailable-id")note("r-err","Dieses Wort ist schon vergeben. Bitte ein anderes wählen.","warn");else note("h-st","Fehler: "+e.type,"warn")})}
 function onGuest(conn){
- var g={conn:conn,n:guests.length+1,ok:false,ready:false,sent:false,opened:false},el=document.createElement("div");
- el.className="g";el.innerHTML='<p><b class="t"></b> <span class="s mute">Anfrage \u2026</span></p><div class="row"><button class="yes" disabled>Zulassen</button><button class="ghost no" disabled>Ablehnen</button></div>';
+ var g={conn:conn,n:guests.length+1,ok:false,ready:false,sent:false},el=document.createElement("div");
+ el.className="g";el.innerHTML='<p><b class="t"></b> <span class="s mute">verbindet \u2026</span></p>';
  el.querySelector(".t").textContent="Gast "+g.n;g.el=el;guests.push(g);$("guests").appendChild(el);
  var st=function(t,c){var s=el.querySelector(".s");s.textContent=t;s.className="s "+(c||"mute")};g.st=st;
- conn.on("open",function(){g.opened=true;el.querySelectorAll("button").forEach(function(b){b.disabled=false});st("fragt an, ob er teilnehmen darf","warn")});
- el.querySelector(".yes").onclick=async function(){
-  if(guests.filter(function(x){return x.ok}).length>=MAX){st("Maximal "+MAX+" Teilnehmer erreicht","warn");return}
-  g.ok=true;el.querySelector(".row").classList.add("hide");st("zugelassen, Datei wird gesendet \u2026","ok");
-  conn.send({t:"ok"});await sleep(2500);sendFile(g)};
- el.querySelector(".no").onclick=function(){conn.send({t:"denied"});el.querySelector(".row").classList.add("hide");st("abgelehnt");setTimeout(function(){conn.close()},400)};
+ conn.on("open",async function(){g.ok=true;st("beigetreten, Dateien werden gesendet \u2026","ok");conn.send({t:"ok"});await sleep(2500);if(files.length)sendFiles(g).catch(function(){});else st("beigetreten, wartet auf das Lied","ok")});
  conn.on("data",function(m){
   if(m.t==="ping")conn.send({t:"pong",c0:m.c0,h:nowE()});
   if(m.t==="ready"){g.ready=true;st("bereit","ok");sendStart(g)}});
  conn.on("close",function(){st(g.ready&&g.sent?"hat das Netz verlassen (bereit)":"getrennt",g.ready&&g.sent?"ok":"warn");g.conn=null})}
-async function sendFile(g){var c=g.conn,total=Math.ceil(raw.byteLength/CH);
- c.send({t:"meta",name:fname,total:total});
+async function sendOne(g,my,k,name,raw,label){var c=g.conn,total=Math.ceil(raw.byteLength/CH);
+ if(g.tok!==my||!c)return false;
+ c.send({t:"meta",k:k,name:name,total:total});
  for(var i=0;i<total;i++){
   while(c.dataChannel&&c.dataChannel.bufferedAmount>2e6)await sleep(30);
-  c.send({t:"chunk",i:i,d:raw.slice(i*CH,Math.min((i+1)*CH,raw.byteLength))});
-  if(i%20===0)g.st("Datei wird gesendet: "+Math.round(100*i/total)+" %","ok")}
- c.send({t:"done"});g.st("Datei gesendet, Gast bereitet vor \u2026","ok")}
+  if(g.tok!==my||!g.conn)return false;
+  c.send({t:"chunk",k:k,i:i,d:raw.slice(i*CH,Math.min((i+1)*CH,raw.byteLength))});
+  if(i%20===0)g.st(label+": "+Math.round(100*i/total)+" %","ok")}
+ if(g.tok!==my||!g.conn)return false;
+ c.send({t:"done",k:k});return true}
+async function sendFiles(g){var c=g.conn,my=g.tok=(g.tok||0)+1,fs=files.slice(),names=tracks.map(function(t){return t.name}),pr=pdfRaw,pn=pdfName;
+ if(!fs.length||!c)return;
+ c.send({t:"files",n:fs.length,p:pr?1:0});
+ for(var k=0;k<fs.length;k++)if(!await sendOne(g,my,k,names[k],fs[k].raw,"Datei "+(k+1)+" von "+fs.length))return;
+ if(pr&&!await sendOne(g,my,"pdf",pn,pr,"Noten"))return;
+ g.st("Dateien gesendet, Gast bereitet vor …","ok")}
 function sendStart(g){if(startAt&&startAt>nowE()&&g.conn&&g.ready){g.conn.send({t:"start",at:startAt});g.sent=true;upStart()}}
 function upStart(){var r=guests.filter(function(x){return x.ready}).length,s=guests.filter(function(x){return x.sent}).length;
  note("start-st",startAt?"Start festgelegt. "+s+" von "+r+" bereiten Gästen haben ihn erhalten.":"","ok")}
+var DLY=[5,10,15,20,30,45,60,90,120,180,240,300,420,600];
+function dl(x){return x<60?x+" s":(x%60?Math.floor(x/60)+" min "+x%60+" s":x/60+" min")}
+$("dly").oninput=function(){$("dlyv").textContent=dl(DLY[+this.value])};
+$("dlyv").textContent=dl(DLY[8]);
 $("b-start").onclick=function(){
- if(!buf)return;startAt=nowE()+(+$("mins").value)*60000;arm(startAt);
- guests.forEach(function(g){g.sent=false;sendStart(g)});upStart()};
+ if(!tracks.length)return;startAt=nowE()+DLY[+$("dly").value]*1000;arm(startAt);
+ guests.forEach(function(g){g.sent=false;sendStart(g)});upStart();if(pdfDoc)showViewer(true)};
 $("b-stop").onclick=function(){startAt=null;stopAll();guests.forEach(function(g){if(g.conn)g.conn.send({t:"stop"})});note("start-st","Gestoppt.")};
 
 /* ---------- Gast ---------- */
 $("b-join").onclick=async function(){
- var code=$("code").value.trim().toLowerCase();if(!code)return;
- await ensureCtx();this.disabled=true;note("g-st","Verbinde \u2026","warn");
+ var code=clean($("code").value);if(!code)return;
+ await ensureCtx();this.disabled=true;if(peer)peer.destroy();best=null;note("g-st","Verbinde \u2026","warn");
  peer=new Peer();
  peer.on("open",function(){
   hostConn=peer.connect("glk-"+code,{reliable:true});
-  hostConn.on("open",function(){note("g-st","Anfrage gesendet. Warte, bis der Gastgeber dich zulässt \u2026","warn")});
+  hostConn.on("open",function(){note("g-st","Verbunden. Die Dateien kommen gleich \u2026","ok")});
   hostConn.on("data",onHost);
-  hostConn.on("close",function(){if(!isReady)note("g-st","Verbindung beendet.","warn");else if(!gotStart)note("g-st","Verbindung beendet, bevor der Start festgelegt wurde. Bitte neu teilnehmen.","warn")})});
- peer.on("error",function(e){$("b-join").disabled=false;note("g-st",e.type==="peer-unavailable"?"Raum nicht gefunden. Code pr\u00fcfen.":"Fehler: "+e.type,"warn")})};
+  hostConn.on("close",function(){$("b-join").disabled=false;$("b-join").textContent="Erneut beitreten";if(!isReady)note("g-st","Verbindung beendet.","warn");else if(!gotStart)note("g-st","Verbindung beendet, bevor der Start festgelegt wurde. Bitte neu beitreten.","warn");else note("g-st","Nicht mehr verbunden, der Start ist gespeichert. Für das nächste Lied: erneut beitreten (Internet nötig).","ok")})});
+ peer.on("error",function(e){$("b-join").disabled=false;note("g-st",e.type==="peer-unavailable"?"Raum nicht gefunden. Wort prüfen.":"Fehler: "+e.type,"warn")})};
 function sync(){var n=0,iv=setInterval(function(){if(!hostConn||!hostConn.open||++n>26){clearInterval(iv);return}hostConn.send({t:"ping",c0:nowE()})},60)}
 function applyStart(){if(pend!==null&&best){gotStart=true;arm(pend-best.off);
- note("g-st","Alles da. Du kannst das WLAN jetzt verlassen. Diese Seite offen lassen, Bildschirm anlassen.","ok")}}
+ var t="Alles da. Du kannst das WLAN jetzt verlassen. Seite offen lassen, Bildschirm anlassen.";note("g-st",t,"ok");toast(t)}}
 async function onHost(m){
- if(m.t==="ok"){note("g-st","Zugelassen. Uhren werden abgeglichen \u2026","ok");sync()}
- if(m.t==="denied")note("g-st","Der Gastgeber hat abgelehnt.","warn");
+ if(m.t==="ok"){note("g-st","Beigetreten. Uhren werden abgeglichen \u2026","ok");sync()}
  if(m.t==="pong"){var c1=nowE(),rtt=c1-m.c0,off=m.h-(m.c0+c1)/2;if(!best||rtt<best.rtt)best={rtt:rtt,off:off};applyStart()}
- if(m.t==="meta"){parts=new Array(m.total);meta=m;note("g-st","Datei wird empfangen \u2026","ok")}
- if(m.t==="chunk"){parts[m.i]=m.d;if(m.i%20===0)note("g-st","Datei wird empfangen: "+Math.round(100*m.i/meta.total)+" %","ok")}
- if(m.t==="done"){try{buf=await decode(await new Blob(parts).arrayBuffer());parts=[];isReady=true;wake();
-  hostConn.send({t:"ready"});note("g-st","Datei da ("+meta.name+"). Warte auf den festgelegten Gleichklang-Start \u2026","ok");applyStart()}
-  catch(e){note("g-st","Die Datei konnte nicht gelesen werden.","warn")}}
+ if(m.t==="files"){stopAll();sid++;isReady=false;gotStart=false;pend=null;resetTracks();closePdf();rx={};nA=m.n;nExp=m.n+m.p;loaded=0;note("g-st","Dateien werden empfangen \u2026","ok")}
+ if(m.t==="meta")rx[m.k]={name:m.name,total:m.total,parts:new Array(m.total)};
+ if(m.t==="chunk"){var r=rx[m.k];r.parts[m.i]=m.d;if(m.i%20===0)note("g-st",(m.k==="pdf"?"Noten":"Datei "+(m.k+1)+" von "+nA)+": "+Math.round(100*m.i/r.total)+" %","ok")}
+ if(m.t==="done"){try{var my=sid,q=rx[m.k],ab=await new Blob(q.parts).arrayBuffer();q.parts=null;if(my!==sid)return;
+  if(m.k==="pdf")await openPdf(ab);else{var bb=await decode(ab);if(my!==sid)return;addTrack(q.name,bb,m.k)}
+  if(my!==sid)return;loaded++;
+  if(loaded===nExp){isReady=true;renderTracks();wake();hostConn.send({t:"ready"});
+   var t="Alles da. Warte auf den festgelegten Gleichklang-Start \u2026";note("g-st",t,"ok");if(pdfDoc){showViewer(true);toast(t)}applyStart()}}
+  catch(e){note("g-st","Eine Datei konnte nicht gelesen werden.","warn")}}
  if(m.t==="start"){pend=m.at;applyStart()}
- if(m.t==="stop"){stopAll();note("g-st","Der Gastgeber hat gestoppt.","warn")}}
+ if(m.t==="stop"){stopAll();note("g-st","Der Gastgeber hat gestoppt.","warn");toast("Der Gastgeber hat gestoppt.")}}
 })();
 </script>
 </body>
